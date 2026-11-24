@@ -37,6 +37,13 @@ namespace noctalia::config::schema {
       };
       return s;
     }
+
+    const Schema<ControlCenterConfig::BluetoothTabConfig>& bluetoothTabSchema() {
+      static const Schema<ControlCenterConfig::BluetoothTabConfig> s = {
+          field(&ControlCenterConfig::BluetoothTabConfig::hideUnnamedDevices, "hide_unnamed_devices"),
+      };
+      return s;
+    }
   } // namespace
 
   const Schema<ControlCenterConfig>& controlCenterSchema() {
@@ -50,6 +57,7 @@ namespace noctalia::config::schema {
         field(&ControlCenterConfig::hiddenTabs, "hidden_tabs"),
         subTable(&ControlCenterConfig::calendarTab, "calendar", calendarTabSchema()),
         subTable(&ControlCenterConfig::mediaTab, "media", mediaTabSchema()),
+        subTable(&ControlCenterConfig::bluetoothTab, "bluetooth", bluetoothTabSchema()),
         arrayOf<ControlCenterConfig, ShortcutConfig>(
             &ControlCenterConfig::shortcuts, "shortcuts", shortcutSchema(),
             [](const ShortcutConfig& sc) { return !sc.type.empty(); }

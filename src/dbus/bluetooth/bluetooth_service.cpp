@@ -186,9 +186,10 @@ namespace {
         out.alias = std::move(*v);
       }
     }
-    if (out.alias.empty()) {
-      if (auto it = props.find("Name"); it != props.end()) {
-        if (auto v = variantGet<std::string>(it->second)) {
+    if (auto it = props.find("Name"); it != props.end()) {
+      if (auto v = variantGet<std::string>(it->second); v && !v->empty()) {
+        out.hasName = true;
+        if (out.alias.empty()) {
           out.alias = std::move(*v);
         }
       }

@@ -1915,6 +1915,11 @@ struct ControlCenterConfig {
     bool operator==(const MediaTabConfig&) const = default;
   };
 
+  struct BluetoothTabConfig {
+    bool hideUnnamedDevices = false; // hide unpaired devices that advertise no name from the Available list
+    bool operator==(const BluetoothTabConfig&) const = default;
+  };
+
   std::vector<ShortcutConfig> shortcuts;
   std::vector<std::string> hiddenTabs; // tab keys (see kTabs) the user has hidden; empty = all available shown
   ControlCenterSidebarMode sidebarMode = ControlCenterSidebarMode::Compact;
@@ -1925,6 +1930,7 @@ struct ControlCenterConfig {
   bool showAvatarBorder = true;
   CalendarTabConfig calendarTab;
   MediaTabConfig mediaTab;
+  BluetoothTabConfig bluetoothTab;
   bool operator==(const ControlCenterConfig&) const = default;
 };
 

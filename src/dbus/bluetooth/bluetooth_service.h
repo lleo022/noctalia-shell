@@ -39,6 +39,8 @@ struct BluetoothDeviceInfo {
   std::string path;
   std::string address;
   std::string alias;
+  // Set once BlueZ reports a non-empty Name; unnamed devices carry their address as alias.
+  bool hasName = false;
   BluetoothDeviceKind kind = BluetoothDeviceKind::Unknown;
   bool paired = false;
   bool trusted = false;

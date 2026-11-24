@@ -190,6 +190,17 @@ The Bluetooth tab shows adapter power, paired devices, and connection controls, 
 - **Accept** allows that one request. **Trust and allow** also trusts the device, so BlueZ grants future requests without prompting and **Auto-reconnect** turns on. Turn off **Auto-reconnect** to revoke that trust.
 - **Auto-reconnect** only sets BlueZ trust. Whether Noctalia connects trusted devices at startup or notifies about connection changes is set under [Bluetooth](/noctalia/services/bluetooth/).
 
+A scan also finds nearby devices that broadcast no name, such as phones, watches, and trackers. BlueZ names these after their address (for example `59-C2-40-EC-AB-A1`). `[control_center.bluetooth]` configures how the tab lists them:
+
+```toml
+[control_center.bluetooth]
+hide_unnamed_devices = false
+```
+
+| Option                 | Type | Default | Description                                                                                                                                                                                                                                              |
+| ---------------------- | ---- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hide_unnamed_devices` | bool | `false` | Hide unpaired devices that broadcast no name from the Available list. Paired, connected, and connecting devices always show. While devices are hidden, a **Show N unnamed devices** row at the end of the list reveals them until Control Center closes. |
+
 ## Weather
 
 The Weather tab expands the Home weather summary into current conditions, forecast detail, and location status. It is hidden when `[weather].enabled = false`. See [Weather](/noctalia/services/weather/) for configuration.

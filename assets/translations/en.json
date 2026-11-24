@@ -318,6 +318,8 @@
       "auto-reconnect": "Auto-reconnect",
       "bluetooth": "Bluetooth",
       "enter-code": "Enter code",
+      "hide-unnamed-devices": "Hide {count} unnamed device",
+      "hide-unnamed-devices-plural": "Hide {count} unnamed devices",
       "no-devices": "No devices found. Start scanning to discover nearby Bluetooth devices.",
       "off": "Bluetooth is off",
       "pair-title": "Pair {device}",
@@ -337,6 +339,8 @@
         "connected": "Connected",
         "paired": "Paired"
       },
+      "show-unnamed-devices": "Show {count} unnamed device",
+      "show-unnamed-devices-plural": "Show {count} unnamed devices",
       "trust-and-allow": "Trust and allow",
       "unavailable": "Bluetooth service unavailable",
       "unknown-device": "Unknown device",
@@ -3120,6 +3124,10 @@
         "bluetooth-connection-notifications": {
           "description": "Show a notification when a Bluetooth device connects or disconnects on its own, or when a connection you start fails",
           "label": "Device Connection Notifications"
+        },
+        "bluetooth-hide-unnamed-devices": {
+          "description": "Hide unpaired devices that broadcast no name from the Available list in the Bluetooth tab; a row at the end of the list shows them again",
+          "label": "Hide Unnamed Devices"
         },
         "calendar": {
           "description": "Show events from your online calendar accounts",

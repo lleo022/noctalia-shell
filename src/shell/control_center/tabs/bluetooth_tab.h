@@ -6,6 +6,7 @@
 #include "shell/control_center/tab.h"
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -13,6 +14,7 @@
 
 class BluetoothDeviceRow;
 class Button;
+class ConfigService;
 class Flex;
 class Input;
 class Label;
@@ -22,7 +24,7 @@ class Toggle;
 
 class BluetoothTab : public Tab {
 public:
-  BluetoothTab(BluetoothService* service, BluetoothAgent* agent);
+  BluetoothTab(BluetoothService* service, BluetoothAgent* agent, ConfigService* config = nullptr);
   ~BluetoothTab() override;
 
   std::unique_ptr<Flex> create() override;
@@ -55,10 +57,11 @@ private:
   void rebuildDeviceList(Renderer& renderer);
   // Pushes live metric values into the existing rows. Returns true if any changed.
   bool syncDeviceRows();
-  std::string structureKey(const std::vector<BluetoothDeviceInfo>& devices) const;
+  std::string structureKey(const std::vector<BluetoothDeviceInfo>& devices, std::size_t unnamedCount) const;
 
   BluetoothService* m_service = nullptr;
   BluetoothAgent* m_agent = nullptr;
+  ConfigService* m_config = nullptr;
 
   Flex* m_rootLayout = nullptr;
 
@@ -91,6 +94,8 @@ private:
   // Order in which Available devices were first listed; new ones append so rows never move.
   std::unordered_map<std::string, std::uint64_t> m_firstSeen;
   std::uint64_t m_nextSeen = 0;
+  // Reveals the unnamed devices that [control_center.bluetooth].hide_unnamed_devices hides; reset on close.
+  bool m_showUnnamed = false;
   // Defers rebuilds that only touch the Available section while a scan churns it.
   Timer m_rebuildTimer;
   std::chrono::steady_clock::time_point m_lastRebuildAt;

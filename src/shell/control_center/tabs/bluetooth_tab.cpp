@@ -1,5 +1,6 @@
 #include "shell/control_center/tabs/bluetooth_tab.h"
 
+#include "config/config_service.h"
 #include "core/ui_phase.h"
 #include "dbus/bluetooth/bluetooth_uuid_names.h"
 #include "i18n/i18n.h"
@@ -72,6 +73,16 @@ namespace {
       return DeviceBucket::Paired;
     }
     return DeviceBucket::Available;
+  }
+
+  // BlueZ names a device that advertises no Name after its address, with '-' in place of ':'.
+  bool isNamed(const BluetoothDeviceInfo& d) {
+    if (d.hasName) {
+      return true;
+    }
+    std::string dashed = d.address;
+    std::ranges::replace(dashed, ':', '-');
+    return !d.alias.empty() && d.alias != d.address && d.alias != dashed;
   }
 
   int signalPercentFromRssi(std::int16_t rssi) {
@@ -307,7 +318,8 @@ private:
   Label* m_signalValue = nullptr;
 };
 
-BluetoothTab::BluetoothTab(BluetoothService* service, BluetoothAgent* agent) : m_service(service), m_agent(agent) {}
+BluetoothTab::BluetoothTab(BluetoothService* service, BluetoothAgent* agent, ConfigService* config)
+    : m_service(service), m_agent(agent), m_config(config) {}
 
 BluetoothTab::~BluetoothTab() = default;
 
@@ -513,6 +525,7 @@ void BluetoothTab::setActive(bool active) {
 
 void BluetoothTab::onClose() {
   stopRequestedDiscovery();
+  m_showUnnamed = false;
   m_rootLayout = nullptr;
   m_pairingCard = nullptr;
   m_pairingTitle = nullptr;
@@ -697,8 +710,10 @@ void BluetoothTab::syncPairingCard() {
 // they refresh in place through syncDeviceRows(), so an advertisement no longer tears
 // down the list. Devices arrive sorted, so a change in row order changes the key.
 // Discovering is absent too: the scan spinner lives in the persistent adapter card.
-// Available devices come last, after kAvailableKeySeparator, so callers can tell scan churn apart.
-std::string BluetoothTab::structureKey(const std::vector<BluetoothDeviceInfo>& devices) const {
+// Available devices come last, after kAvailableKeySeparator, so callers can tell scan churn apart;
+// the count of hideable unnamed devices trails them, while the reveal flag sits before the separator.
+std::string
+BluetoothTab::structureKey(const std::vector<BluetoothDeviceInfo>& devices, std::size_t unnamedCount) const {
   if (m_service == nullptr) {
     return std::string("empty") + kAvailableKeySeparator;
   }
@@ -707,6 +722,7 @@ std::string BluetoothTab::structureKey(const std::vector<BluetoothDeviceInfo>& d
   key += s.adapterPresent ? '1' : '0';
   key += s.powered ? '1' : '0';
   key += s.rfkillSoftBlocked ? '1' : '0';
+  key += m_showUnnamed ? '1' : '0';
   key.push_back('|');
   bool inAvailable = false;
   for (const auto& d : devices) {
@@ -733,6 +749,7 @@ std::string BluetoothTab::structureKey(const std::vector<BluetoothDeviceInfo>& d
   if (!inAvailable) {
     key.push_back(kAvailableKeySeparator);
   }
+  key += std::to_string(unnamedCount);
   return key;
 }
 
@@ -760,8 +777,20 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
     return;
   }
   std::vector<BluetoothDeviceInfo> devices;
+  // Unnamed devices the option applies to; 0 when hide_unnamed_devices is off.
+  std::size_t unnamedCount = 0;
   if (m_service != nullptr) {
     devices = sortedDevices(m_service->devices());
+    if (m_config != nullptr && m_config->config().controlCenter.bluetoothTab.hideUnnamedDevices) {
+      const auto hideable = [](const BluetoothDeviceInfo& d) {
+        return bucketFor(d) == DeviceBucket::Available && !d.connecting && !isNamed(d);
+      };
+      if (m_showUnnamed) {
+        unnamedCount = static_cast<std::size_t>(std::ranges::count_if(devices, hideable));
+      } else {
+        unnamedCount = std::erase_if(devices, hideable);
+      }
+    }
     // Available devices keep the slot they were first listed in (signal order at that
     // moment); later arrivals append, so a scan never reshuffles rows under the pointer.
     for (const auto& d : devices) {
@@ -778,7 +807,7 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
       return ba == DeviceBucket::Available && m_firstSeen.at(a.path) < m_firstSeen.at(b.path);
     });
   }
-  const std::string nextKey = structureKey(devices);
+  const std::string nextKey = structureKey(devices, unnamedCount);
   const bool structureChanged = nextKey != m_lastStructureKey;
   if (listWidth == m_lastListWidth && !structureChanged) {
     return;
@@ -957,7 +986,7 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
     return;
   }
 
-  if (devices.empty()) {
+  if (devices.empty() && unnamedCount == 0) {
     m_list->addChild(
         ui::label({
             .text = i18n::tr("control-center.bluetooth.no-devices"),
@@ -1002,6 +1031,38 @@ void BluetoothTab::rebuildDeviceList(Renderer& renderer) {
     rowPtr->setExpandedImmediate(expandedPaths.contains(device.path));
     rowPtr->startConnectingSpinner();
     m_deviceRows.emplace(rowPtr->devicePath(), rowPtr);
+  }
+
+  if (unnamedCount > 0) {
+    if (bucketCard == nullptr || currentBucket != DeviceBucket::Available) {
+      auto card = ui::column({
+          .configure = [scale, opacity = panelCardOpacity()](Flex& c) { applySectionCardStyle(c, scale, opacity); },
+      });
+      card->addChild(makeCardHeaderRow(i18n::tr("control-center.bluetooth.sections.available"), scale));
+      bucketCard = card.get();
+      m_list->addChild(std::move(card));
+    }
+    bucketCard->addChild(
+        ui::button({
+            .text = i18n::trp(
+                m_showUnnamed ? "control-center.bluetooth.hide-unnamed-devices"
+                              : "control-center.bluetooth.show-unnamed-devices",
+                static_cast<long>(unnamedCount)
+            ),
+            .glyph = m_showUnnamed ? "chevron-up" : "chevron-down",
+            .fontSize = Style::fontSizeCaption * scale,
+            .glyphSize = Style::fontSizeCaption * scale,
+            .contentAlign = ButtonContentAlign::Start,
+            .variant = ButtonVariant::Ghost,
+            .paddingV = Style::spaceXs * scale,
+            .styleRadius = Style::radiusSm,
+            .styleRadiusScale = scale,
+            .onClick = [this] {
+              m_showUnnamed = !m_showUnnamed;
+              PanelManager::instance().refresh();
+            },
+        })
+    );
   }
   m_list->layout(renderer);
 }

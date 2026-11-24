@@ -561,6 +561,11 @@ enabled = false
 [control_center.media]
 show_visualizer = true              # PipeWire audio visualizer beside the playback controls
 
+# Bluetooth tab of the control center.
+
+[control_center.bluetooth]
+hide_unnamed_devices = false        # hide unpaired devices that broadcast no name from the Available list
+
 # Shortcut buttons shown on the right side of the dashboard (up to 6).
 # [[control_center.shortcuts]]
 # type = "wifi"
